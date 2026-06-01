@@ -1,0 +1,10 @@
+{
+    "cmake.buildDirectory": "${workspaceFolder}/build/Desktop_Qt_6_9_3_GCC-Debug",
+    "cmake.configureArgs": [
+        "-DCMAKE_PREFIX_PATH=/home/fox2/Qt/6.9.3/gcc_64"
+    ],
+    "cmake.generator": "Ninja",
+    "cmake.configureEnvironment": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+    }
+}

@@ -11,7 +11,7 @@ ImageGridModel::ImageGridModel(QObject *parent)
 int ImageGridModel::rowCount(const QModelIndex &parent) const
 {
     if (parent.isValid()) {
-        return 0;
+        return 0;   // 扁平列表，无层级
     }
     return m_provider ? m_provider->count() : 0;
 }
@@ -27,6 +27,7 @@ QVariant ImageGridModel::data(const QModelIndex &index, int role) const
         return {};
     }
 
+    // 将 std::string 路径转换为 QUrl，供 QML Image 使用
     if (static_cast<Role>(role) == Role::Source) {
         const auto &sources = m_provider->sources();
         return QUrl::fromLocalFile(QString::fromStdString(sources[static_cast<std::size_t>(row)]));
@@ -70,6 +71,7 @@ void ImageGridModel::loadGroup(const QString &group, int imageSize)
     beginResetModel();
     m_provider = std::make_unique<ImageDataProvider>(group.toStdString(), imageSize, 16);
     endResetModel();
+    // 重置模型后通知所有绑定属性
     emit imageCountChanged();
     emit imageSizeChanged();
     emit columnsChanged();

@@ -39,6 +39,13 @@ Binary at `build/Desktop_Qt_6_9_3_GCC-Debug/appImageGridView`.
 - C++ LSP: `CMAKE_EXPORT_COMPILE_COMMANDS=ON` generates `compile_commands.json` (symlinked from project root)
 - QML LSP: `.qmlls.ini` (untracked) — contains absolute paths for `buildDir`, Qt `importPaths`, and `docDir`
 
+## 交互行为
+
+- **滚轮** — 仅放大/缩小图像，不动图像位置。`WheelHandler` 放在 `Flickable` 内部，在 Flickable 自身处理滚轮事件之前拦截
+- **鼠标拖动 / 触屏拖动** — 平移图像。由 `Flickable`（`interactive: true`）处理内置拖动手势
+- **双指捏合** — 以捏合中心为 pivot 缩放，由 `PinchArea` 实现
+- **「适配」按钮** — 调用 `fitToView()` 计算 `baseScale`，使整个网格适配当前视口
+
 ## Conventions
 
 - No tests, no CI, no lint/pre-commit hooks

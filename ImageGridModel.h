@@ -6,6 +6,8 @@
 
 #include "ImageDataProvider.h"
 
+// QML 兼容层：将 ImageDataProvider 的纯 C++ 数据桥接到 QAbstractListModel
+// 负责 QString / QVariant / QUrl 类型转换，向 QML 暴露数据为 model role
 class ImageGridModel : public QAbstractListModel
 {
     Q_OBJECT
@@ -16,6 +18,7 @@ class ImageGridModel : public QAbstractListModel
     Q_PROPERTY(int columns READ columns WRITE setColumns NOTIFY columnsChanged FINAL)
 
 public:
+    // 向 QML 暴露的 role：每张图片的 file:// URL
     enum class Role : int {
         Source = Qt::UserRole + 1
     };
@@ -24,6 +27,7 @@ public:
     explicit ImageGridModel(QObject *parent = nullptr);
     ~ImageGridModel() override = default;
 
+    // Rule of Zero：不可拷贝/移动（QObject 语义）
     ImageGridModel(const ImageGridModel&) = delete;
     ImageGridModel& operator=(const ImageGridModel&) = delete;
     ImageGridModel(ImageGridModel&&) = delete;
@@ -39,6 +43,7 @@ public:
 
     void setColumns(int columns) noexcept;
 
+    // 从 assets 目录加载一组图片，group 为文件名前缀，imageSize 为逻辑像素尺寸
     Q_INVOKABLE void loadGroup(const QString &group, int imageSize);
 
 signals:

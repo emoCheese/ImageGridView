@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls
 import ImageGridView
 
+// 应用主窗口，支持单视图和双视图同步两种模式
 Window {
     id: mainWindow
     width: 1400
@@ -10,9 +11,10 @@ Window {
     visible: true
     title: qsTr("图片网格展示")
 
+    // ---- 视图模式 ----
     property bool isSingleView: true
     property bool syncEnabled: true
-    property bool syncLock: false
+    property bool syncLock: false   // 防止同步循环触发
 
     ColumnLayout {
         anchors.fill: parent
