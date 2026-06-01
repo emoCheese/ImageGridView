@@ -1,5 +1,7 @@
 #include "ImageGridModel.h"
 
+#include "FolderImageSource.h"
+
 #include <QString>
 #include <QUrl>
 
@@ -13,23 +15,23 @@ int ImageGridModel::rowCount(const QModelIndex &parent) const
     if (parent.isValid()) {
         return 0;   // 扁平列表，无层级
     }
-    return m_provider ? m_provider->count() : 0;
+    return m_source ? m_source->count() : 0;
 }
 
 QVariant ImageGridModel::data(const QModelIndex &index, int role) const
 {
-    if (!index.isValid() || !m_provider) {
+    if (!index.isValid() || !m_source) {
         return {};
     }
 
     const auto row = index.row();
-    if (row < 0 || row >= m_provider->count()) {
+    if (row < 0 || row >= m_source->count()) {
         return {};
     }
 
     // 将 std::string 路径转换为 QUrl，供 QML Image 使用
     if (static_cast<Role>(role) == Role::Source) {
-        const auto &sources = m_provider->sources();
+        const auto &sources = m_source->sources();
         return QUrl::fromLocalFile(QString::fromStdString(sources[static_cast<std::size_t>(row)]));
     }
 
@@ -45,34 +47,57 @@ QHash<int, QByteArray> ImageGridModel::roleNames() const
 
 int ImageGridModel::imageCount() const noexcept
 {
-    return m_provider ? m_provider->count() : 0;
+    return m_source ? m_source->count() : 0;
 }
 
 int ImageGridModel::imageSize() const noexcept
 {
-    return m_provider ? m_provider->imageSize() : 0;
+    // 显示尺寸与原始分辨率一致
+    return m_source ? m_source->nativeImageSize() : 0;
+}
+
+int ImageGridModel::nativeImageSize() const noexcept
+{
+    // 用于双视图同步的分辨率补偿：不同分辨率视图间的 scaleFactor 需按比例调整
+    return m_source ? m_source->nativeImageSize() : 0;
 }
 
 int ImageGridModel::columns() const noexcept
 {
-    return m_provider ? m_provider->columns() : 4;
+    return 4;   // 默认 4 列，暂不支持按图片数量自适应
 }
 
 void ImageGridModel::setColumns(int columns) noexcept
 {
-    if (m_provider && m_provider->columns() != columns) {
-        m_provider->setColumns(columns);
-        emit columnsChanged();
-    }
+    Q_UNUSED(columns)   // 预留扩展
+    emit columnsChanged();
 }
 
-void ImageGridModel::loadGroup(const QString &group, int imageSize)
+void ImageGridModel::loadFolder(const QString &folderPath)
+{
+    auto source = std::make_unique<FolderImageSource>(
+        std::filesystem::path(folderPath.toStdString()));
+    setSource(std::move(source));
+}
+
+void ImageGridModel::setSource(std::unique_ptr<IImageSource> source)
 {
     beginResetModel();
-    m_provider = std::make_unique<ImageDataProvider>(group.toStdString(), imageSize, 16);
+    m_source = std::move(source);
     endResetModel();
-    // 重置模型后通知所有绑定属性
+
     emit imageCountChanged();
     emit imageSizeChanged();
+    emit nativeImageSizeChanged();
     emit columnsChanged();
+}
+
+void ImageGridModel::refreshFromSource()
+{
+    if (!m_source) {
+        return;
+    }
+    // 触发模型刷新（当前数据源不支持动态更新，预留接口）
+    const auto idx = index(0);
+    emit dataChanged(idx, idx);   // no-op if rowCount=0
 }

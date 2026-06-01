@@ -16,6 +16,9 @@ Window {
     property bool syncEnabled: true
     property bool syncLock: false   // 防止同步循环触发
 
+    // assets 目录绝对路径，由 main.cpp 通过 setInitialProperties 注入
+    property string assetsPath: ""
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
@@ -47,15 +50,13 @@ Window {
             Item { Layout.fillWidth: true }
 
             Label {
-                text: qsTr("左：%1x%2  缩放：%3").arg(viewA.model ? viewA.model.imageSize : 0)
-                                                  .arg(viewA.model ? viewA.model.imageSize : 0)
+                text: qsTr("左：%1px  缩放：%2").arg(viewA.model ? viewA.model.nativeImageSize : 0)
                                                   .arg(viewA.scaleFactor.toFixed(2))
             }
 
             Label {
                 visible: !mainWindow.isSingleView
-                text: qsTr("右：%1x%2  缩放：%3").arg(viewB.model ? viewB.model.imageSize : 0)
-                                                  .arg(viewB.model ? viewB.model.imageSize : 0)
+                text: qsTr("右：%1px  缩放：%2").arg(viewB.model ? viewB.model.nativeImageSize : 0)
                                                   .arg(viewB.scaleFactor.toFixed(2))
             }
         }
@@ -89,7 +90,15 @@ Window {
                     onScaleFactorChanged: {
                         if (mainWindow.syncEnabled && !mainWindow.syncLock) {
                             mainWindow.syncLock = true
-                            viewB.scaleFactor = viewA.scaleFactor
+                            // 分辨率补偿：不同 nativeImageSize 的视图按比例缩放，保持相同视觉等级
+                            var ratio = (viewA.model && viewB.model
+                                         && viewA.model.nativeImageSize > 0 && viewB.model.nativeImageSize > 0)
+                                        ? (viewA.model.nativeImageSize / viewB.model.nativeImageSize) : 1.0
+                            // 先缩放（contentWidth 依赖 scaleFactor），再强制同步位置
+                            // 即使 onNormalizedX 先于本 handler 用旧 scale 同步了位置，此处覆盖修正
+                            viewB.scaleFactor = viewA.scaleFactor * ratio
+                            viewB.setNormalizedX(viewA.normalizedX)
+                            viewB.setNormalizedY(viewA.normalizedY)
                             mainWindow.syncLock = false
                         }
                     }
@@ -120,7 +129,12 @@ Window {
                     onScaleFactorChanged: {
                         if (mainWindow.syncEnabled && !mainWindow.syncLock) {
                             mainWindow.syncLock = true
-                            viewA.scaleFactor = viewB.scaleFactor
+                            var ratio = (viewB.model && viewA.model
+                                         && viewB.model.nativeImageSize > 0 && viewA.model.nativeImageSize > 0)
+                                        ? (viewB.model.nativeImageSize / viewA.model.nativeImageSize) : 1.0
+                            viewA.scaleFactor = viewB.scaleFactor * ratio
+                            viewA.setNormalizedX(viewB.normalizedX)
+                            viewA.setNormalizedY(viewB.normalizedY)
                             mainWindow.syncLock = false
                         }
                     }
@@ -146,14 +160,16 @@ Window {
     }
 
     // 数据模型
+    // loadFolder 扫描指定文件夹内所有图片，自动检测实际分辨率
+    // assetsPath 由 main.cpp 注入构建目录下的绝对路径，保证任意工作目录均可用
     ImageGridModel {
         id: modelA
-        Component.onCompleted: loadGroup("low", 512)
+        Component.onCompleted: loadFolder(assetsPath + "/low")
     }
 
     ImageGridModel {
         id: modelB
-        Component.onCompleted: loadGroup("high", 2140)
+        Component.onCompleted: loadFolder(assetsPath + "/high")
     }
 
 

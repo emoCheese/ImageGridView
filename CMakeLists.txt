@@ -8,21 +8,22 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # 生成 compile_commands.json
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Quick)
+find_package(Qt6 REQUIRED COMPONENTS Quick Gui)
 
 qt_standard_project_setup(REQUIRES 6.8)
 
 qt_add_executable(app${PROJECT_NAME}
     main.cpp
-    ImageDataProvider.cpp
+    FolderImageSource.cpp
     ImageGridModel.cpp
 )
 
 qt_add_qml_module(app${PROJECT_NAME}
     URI ${PROJECT_NAME}
     SOURCES
-        ImageDataProvider.h
-        ImageDataProvider.cpp
+        IImageSource.h
+        FolderImageSource.h
+        FolderImageSource.cpp
         ImageGridModel.h
         ImageGridModel.cpp
     QML_FILES
