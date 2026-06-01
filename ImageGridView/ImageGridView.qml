@@ -7,9 +7,23 @@ Item {
 
     // ---- 数据与布局 ----
     property var model: null
-    property int gridColumns: 4
+    property int gridColumns: 4                            // 列数（clamp ≥ 1）
+    property int gridRows: 0                               // 行数（0 = 自动计算 = ceil(count / columns)）
     property real spacing: 8
     property int cellSize: model ? model.imageSize : 128
+
+    // 容错：返回有效的列数（≤0 时退化为 1 列）
+    function effectiveColumns() {
+        return Math.max(1, gridColumns)
+    }
+
+    // 容错：返回有效的行数
+    //   gridRows > 0 → 使用外部指定值
+    //   gridRows ≤ 0 → 自动 = ceil(imageCount / columns)
+    function effectiveRows() {
+        if (gridRows > 0) return gridRows
+        return Math.max(1, Math.ceil((model ? model.imageCount : 0) / effectiveColumns()))
+    }
 
     // ---- 缩放 ----
     property real scaleFactor: 1.0
@@ -38,8 +52,9 @@ Item {
     // 计算 baseScale 使网格刚好适配当前视口（宽或高中较大的一方填满）
     // 缩放后若内容小于视口，居中显示（允许 contentX/Y 为负值实现居中偏移）
     function fitToView() {
-        var gw = gridColumns * cellSize + (gridColumns - 1) * spacing
-        var rows = Math.ceil((model ? model.imageCount : 0) / gridColumns)
+        var cols = effectiveColumns()
+        var rows = effectiveRows()
+        var gw = cols * cellSize + (cols - 1) * spacing
         var gh = rows * cellSize + (rows - 1) * spacing
 
         if (gw > 0 && gh > 0) {
@@ -103,10 +118,12 @@ Item {
         flickable.contentY = Math.max(minY, Math.min(newY, maxY))
     }
 
-    // 数据或窗口尺寸变化时重新适配
+    // 数据或窗口尺寸/行列变动时重新适配
     onModelChanged: fitToView()
     onWidthChanged: fitToView()
     onHeightChanged: fitToView()
+    onGridColumnsChanged: fitToView()
+    onGridRowsChanged: fitToView()
     Component.onCompleted: fitToView()
 
     // 模型重置时延迟适配（等待 QML 绑定更新）
@@ -130,16 +147,15 @@ Item {
         // 内容容器：定义网格的总像素尺寸，不受缩放影响
         Item {
             id: gridContainer
-            width: root.gridColumns * root.cellSize + (root.gridColumns - 1) * root.spacing
-            height: {
-                var rows = Math.ceil((root.model ? root.model.imageCount : 0) / root.gridColumns)
-                return rows * root.cellSize + (rows - 1) * root.spacing
-            }
+            width: root.effectiveColumns() * root.cellSize + (root.effectiveColumns() - 1) * root.spacing
+            height: root.effectiveRows() * root.cellSize + (root.effectiveRows() - 1) * root.spacing
 
             // 图片网格，通过 Scale 变换实现缩放
+            // rows: gridRows > 0 时显式指定行数以限制布局，否则自动流动
             Grid {
                 id: grid
-                columns: root.gridColumns
+                columns: root.effectiveColumns()
+                rows: root.gridRows > 0 ? root.gridRows : undefined
                 spacing: root.spacing
 
                 // 从原点 (0,0) 缩放，配合 zoomAt 动态调整内容偏移

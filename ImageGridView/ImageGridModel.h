@@ -65,4 +65,5 @@ private:
     void refreshFromSource();
 
     std::unique_ptr<IImageSource> m_source;
+    int m_columns{4};   // 默认列数，由 QML 的 gridColumns 属性可覆盖
 };

@@ -20,7 +20,7 @@ int main(int argc, char *argv[])
         &app,
         []() { QCoreApplication::exit(-1); },
         Qt::QueuedConnection);
-    engine.loadFromModule("ImageGridView", "Main");
+    engine.loadFromModule("ImageGridViewDemo", "Main");
 
     return app.exec();
 }

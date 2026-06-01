@@ -64,13 +64,18 @@ int ImageGridModel::nativeImageSize() const noexcept
 
 int ImageGridModel::columns() const noexcept
 {
-    return 4;   // 默认 4 列，暂不支持按图片数量自适应
+    return m_columns;
 }
 
 void ImageGridModel::setColumns(int columns) noexcept
 {
-    Q_UNUSED(columns)   // 预留扩展
-    emit columnsChanged();
+    if (columns < 1) {
+        columns = 1;   // 容错：列数至少为 1
+    }
+    if (m_columns != columns) {
+        m_columns = columns;
+        emit columnsChanged();
+    }
 }
 
 void ImageGridModel::loadFolder(const QString &folderPath)

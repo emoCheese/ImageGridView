@@ -74,6 +74,8 @@ Window {
                     id: singleViewControl
                     anchors.fill: parent
                     model: modelA
+                    gridColumns: 4
+                    gridRows: 4
                 }
             }
 
@@ -86,6 +88,7 @@ Window {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     model: modelA
+                    gridColumns: 8; gridRows: 2
 
                     onScaleFactorChanged: {
                         if (mainWindow.syncEnabled && !mainWindow.syncLock) {
@@ -125,6 +128,7 @@ Window {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     model: modelB
+                    gridColumns: 8; gridRows: 2
 
                     onScaleFactorChanged: {
                         if (mainWindow.syncEnabled && !mainWindow.syncLock) {

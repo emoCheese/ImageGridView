@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(ImageGridView VERSION 0.1 LANGUAGES CXX)
+project(ImageGridViewDemo VERSION 0.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -21,7 +21,7 @@ qt_add_executable(app${PROJECT_NAME}
 )
 
 qt_add_qml_module(app${PROJECT_NAME}
-    URI Demo
+    URI ${PROJECT_NAME}
     QML_FILES
         Main.qml
 )
