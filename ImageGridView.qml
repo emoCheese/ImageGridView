@@ -35,7 +35,8 @@ Item {
         }
     }
 
-    // 根据组件尺寸和网格内容计算最佳适配缩放
+    // 计算 baseScale 使网格刚好适配当前视口（宽或高中较大的一方填满）
+    // 缩放后若内容小于视口，居中显示（允许 contentX/Y 为负值实现居中偏移）
     function fitToView() {
         var gw = gridColumns * cellSize + (gridColumns - 1) * spacing
         var rows = Math.ceil((model ? model.imageCount : 0) / gridColumns)
@@ -45,33 +46,61 @@ Item {
             baseScale = Math.min(root.width / gw, root.height / gh)
             scaleFactor = baseScale
         }
+
+        // 适配后若内容小于视口，居中显示
+        // Math.min(0, ...) / 2：当内容 < 视口时得负值（向左上偏移），否则为 0（靠边）
+        flickable.contentX = Math.min(0, (flickable.contentWidth - root.width) / 2)
+        flickable.contentY = Math.min(0, (flickable.contentHeight - root.height) / 2)
     }
 
-    // 以指定视口坐标 pivot 为中心进行缩放
+    // 以指定视口坐标 pivot 为中心进行缩放，pivot 固定在屏幕上不移动
+    //
+    // 算法：
+    //   1. 计算 pivot 在 Grid 原始（未缩放）像素坐标中的位置
+    //        gridPos = (contentPos + pivot) / oldScale
+    //      其中 contentPos 是 Flickable 视口左上角的内容偏移，
+    //      pivot 是鼠标在视口内的位置，oldScale 是当前缩放比。
+    //      结果：当前缩放状态下，鼠标正下方是网格的哪个像素。
+    //
+    //   2. 施加新缩放 newScale
+    //
+    //   3. 保持同一个 grid 像素仍位于 pivot 正下方，反算 contentPos：
+    //        newContentPos = gridPos * newScale - pivot
+    //
+    //   4. 钳位到合法范围：
+    //      ┌─ 内容 ≥ 视口 → contentPos ∈ [0, contentSize - viewportSize]  （正常滚动）
+    //      └─ 内容 < 视口 → contentPos ∈ [contentSize - viewportSize, 0]（允许负值居中，
+    //         避免缩小后内容被锁死在左上角，导致缩放不以鼠标为中心）
     function zoomAt(newScale, pivotX, pivotY) {
         var oldScale = root.scaleFactor
         if (oldScale <= 0) {
             return
         }
 
-        // 将 pivot 映射到 Grid 原始像素坐标系（未缩放时）
+        // 步骤 1：pivot → Grid 原始坐标系（除以当前缩放，还原到未缩放尺寸）
         var gridX = (flickable.contentX + pivotX) / oldScale
         var gridY = (flickable.contentY + pivotY) / oldScale
 
-        // 限制缩放范围
+        // 步骤 2：限制缩放范围到 [minScale, maxScale]
         newScale = Math.max(root.minScale, Math.min(root.maxScale, newScale))
 
+        // 应用缩放（contentWidth / contentHeight 的绑定随之重算）
         root.scaleFactor = newScale
 
-        // 调整滚动位置，使同一个 grid 像素保持在 pivot 下
+        // 步骤 3：保持 pivot 不动，反算新 contentPosition
         var newX = gridX * newScale - pivotX
         var newY = gridY * newScale - pivotY
 
-        // 将内容位置钳制在合法范围内，防止越界导致回弹
+        // 步骤 4：钳位
+        //   min: 内容 ≤ 视口时为负值（允许居中偏移），内容 ≥ 视口时为 0
+        var minX = Math.min(0, flickable.contentWidth - flickable.width)
+        var minY = Math.min(0, flickable.contentHeight - flickable.height)
+        //   max: 内容 ≥ 视口时为 contentSize - viewportSize，内容 ≤ 视口时为 0
         var maxX = Math.max(0, flickable.contentWidth - flickable.width)
         var maxY = Math.max(0, flickable.contentHeight - flickable.height)
-        flickable.contentX = Math.max(0, Math.min(newX, maxX))
-        flickable.contentY = Math.max(0, Math.min(newY, maxY))
+
+        flickable.contentX = Math.max(minX, Math.min(newX, maxX))
+        flickable.contentY = Math.max(minY, Math.min(newY, maxY))
     }
 
     // 数据或窗口尺寸变化时重新适配
@@ -86,12 +115,14 @@ Item {
         function onModelReset() { Qt.callLater(root.fitToView) }
     }
 
-    // 可滚动视口，支持鼠标/触屏拖动平移
-    // interactive 保持默认 true，Flickable 仅处理拖动；滚轮由内部 WheelHandler 拦截
+    // 可滚动视口容器
+    // interactive: false — Flickable 不处理任何输入事件，仅作滚动容器
+    // 所有交互（拖动、滚轮、捏合）由 root 层的 PointerHandler 接管（viewport 坐标）
     Flickable {
         id: flickable
         anchors.fill: parent
         clip: true
+        interactive: false
         contentWidth: gridContainer.width * root.scaleFactor
         contentHeight: gridContainer.height * root.scaleFactor
         boundsBehavior: Flickable.StopAtBounds
@@ -131,31 +162,71 @@ Item {
                 }
             }
         }
+    }
 
-        // 放在 Flickable 内部，确保在 Flickable 自身处理滚轮事件之前拦截
-        // 从而阻止 Flickable 将滚轮事件用于上下滚动，实现「滚轮仅缩放」的交互
-        WheelHandler {
-            target: null
-            onWheel: event => {
-                event.accepted = true
-                var factor = event.angleDelta.y > 0 ? 1.15 : 0.87
-                var newScale = root.scaleFactor * factor
-                root.zoomAt(newScale, event.x, event.y)
+    // 滚轮缩放
+    // 在 root 层处理（viewport 坐标），Flickable.interactive=false 确保不重复处理
+    WheelHandler {
+        target: null
+        onWheel: event => {
+            event.accepted = true
+            var factor = event.angleDelta.y > 0 ? 1.15 : 0.87
+            var newScale = root.scaleFactor * factor
+            root.zoomAt(newScale, event.x, event.y)
+        }
+    }
+
+    // 鼠标/触屏拖动平移
+    // contentX = initialX - translation.x 复刻 Flickable 内置滚动行为：
+    //   translation.x > 0（向右拖）→ contentX 减小 → 内容相对视口右移（看到左侧内容）
+    // 钳位范围与 zoomAt 一致：
+    //   内容 ≥ 视口 → [0, contentSize - viewportSize] 正常滚动
+    //   内容 < 视口 → [负值, 0]                 允许拖动居中显示
+    DragHandler {
+        id: dragHandler
+        target: null
+        property real initialX: 0
+        property real initialY: 0
+
+        onActiveChanged: {
+            if (active) {
+                initialX = flickable.contentX
+                initialY = flickable.contentY
+            }
+        }
+
+        onTranslationChanged: {
+            if (active) {
+                var newX = initialX - translation.x
+                var newY = initialY - translation.y
+                // 与 zoomAt 一致的钳位：内容小于视口时允许负值，实现居中偏移
+                var minX = Math.min(0, flickable.contentWidth - flickable.width)
+                var minY = Math.min(0, flickable.contentHeight - flickable.height)
+                var maxX = Math.max(0, flickable.contentWidth - flickable.width)
+                var maxY = Math.max(0, flickable.contentHeight - flickable.height)
+                flickable.contentX = Math.max(minX, Math.min(newX, maxX))
+                flickable.contentY = Math.max(minY, Math.min(newY, maxY))
             }
         }
     }
 
     // 双指捏合缩放
-    PinchArea {
-        anchors.fill: parent
+    // PinchHandler 与 DragHandler 可共存，Qt 自动区分单指/多指手势
+    PinchHandler {
+        id: pinchHandler
+        target: null
 
-        onPinchStarted: {
-            root.pinchStartScale = root.scaleFactor
+        onActiveChanged: {
+            if (active) {
+                root.pinchStartScale = root.scaleFactor
+            }
         }
 
-        onPinchUpdated: {
-            var newScale = root.pinchStartScale * pinch.scale
-            root.zoomAt(newScale, pinch.center.x, pinch.center.y)
+        onScaleChanged: {
+            if (active) {
+                var newScale = root.pinchStartScale * scale
+                root.zoomAt(newScale, centroid.position.x, centroid.position.y)
+            }
         }
     }
 

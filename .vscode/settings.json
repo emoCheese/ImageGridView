@@ -6,5 +6,11 @@
     "cmake.generator": "Ninja",
     "cmake.configureEnvironment": {
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
-    }
+    },
+    "clangd.path": "clangd-18",
+    "clangd.arguments": [
+        "--compile-commands-dir=${workspaceFolder}",
+        "--background-index"
+    ],
+    "qml.qmlls.path": "${env:HOME}/Qt/6.9.3/gcc_64/bin/qmlls"
 }

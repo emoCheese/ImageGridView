@@ -41,9 +41,9 @@ Binary at `build/Desktop_Qt_6_9_3_GCC-Debug/appImageGridView`.
 
 ## 交互行为
 
-- **滚轮** — 仅放大/缩小图像，不动图像位置。`WheelHandler` 放在 `Flickable` 内部，在 Flickable 自身处理滚轮事件之前拦截
-- **鼠标拖动 / 触屏拖动** — 平移图像。由 `Flickable`（`interactive: true`）处理内置拖动手势
-- **双指捏合** — 以捏合中心为 pivot 缩放，由 `PinchArea` 实现
+- **滚轮** — 仅放大/缩小图像，以鼠标位置为缩放中心。`WheelHandler` 在 root 层（viewport 坐标），`Flickable.interactive=false` 确保 Flickable 不处理滚轮事件
+- **鼠标拖动 / 触屏拖动** — 平移图像。由 `DragHandler`（root 层）接管，公式 `contentX = initialX - translation.x` 复刻 Flickable 内置行为
+- **双指捏合** — 以捏合中心为 pivot 缩放，由 `PinchHandler` 实现。与 DragHandler 共存，Qt 自动区分单指/多指手势
 - **「适配」按钮** — 调用 `fitToView()` 计算 `baseScale`，使整个网格适配当前视口
 
 ## Conventions
