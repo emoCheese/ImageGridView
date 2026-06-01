@@ -12,23 +12,18 @@ find_package(Qt6 REQUIRED COMPONENTS Quick Gui)
 
 qt_standard_project_setup(REQUIRES 6.8)
 
+# ---- ImageGridView 组件库（QML 模块 + C++ 后端）----
+add_subdirectory(ImageGridView)
+
+# ---- 演示应用 ----
 qt_add_executable(app${PROJECT_NAME}
     main.cpp
-    FolderImageSource.cpp
-    ImageGridModel.cpp
 )
 
 qt_add_qml_module(app${PROJECT_NAME}
-    URI ${PROJECT_NAME}
-    SOURCES
-        IImageSource.h
-        FolderImageSource.h
-        FolderImageSource.cpp
-        ImageGridModel.h
-        ImageGridModel.cpp
+    URI Demo
     QML_FILES
         Main.qml
-        ImageGridView.qml
 )
 
 set_target_properties(app${PROJECT_NAME} PROPERTIES
@@ -40,6 +35,7 @@ set_target_properties(app${PROJECT_NAME} PROPERTIES
 
 target_link_libraries(app${PROJECT_NAME}
     PRIVATE Qt6::Quick
+    PRIVATE ImageGridView
 )
 
 # 复制测试图片到构建目录

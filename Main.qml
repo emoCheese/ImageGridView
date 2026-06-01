@@ -164,13 +164,11 @@ Window {
     // assetsPath 由 main.cpp 注入构建目录下的绝对路径，保证任意工作目录均可用
     ImageGridModel {
         id: modelA
-        Component.onCompleted: loadFolder(assetsPath + "/low")
+        Component.onCompleted: loadFolder(mainWindow.assetsPath + "/low")
     }
 
     ImageGridModel {
         id: modelB
-        Component.onCompleted: loadFolder(assetsPath + "/high")
+        Component.onCompleted: loadFolder(mainWindow.assetsPath + "/high")
     }
-
-
 }
