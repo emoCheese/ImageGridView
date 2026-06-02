@@ -80,3 +80,10 @@ CMakeLists.txt.user*
 .rcc/
 .uic/
 /build*/
+
+.vscode/
+.qmlls.ib_pdb_index
+compile_commands.json
+.cache/
+.qtcreator/
+AGENTS.md
