@@ -85,4 +85,4 @@ model->setSource(std::make_unique<MyCustomSource>());
 
 ## 文档
 
-详细组件 API 见 `ImageGridView/README.md`。
+详细组件 API 见 `ImageGridView/README.md`
